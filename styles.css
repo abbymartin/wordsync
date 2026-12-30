@@ -785,7 +785,7 @@ td {
     display: none;
 }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse), (max-width: 650px) {
     .card-keys {
         display: none;
     }
