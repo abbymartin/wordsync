@@ -132,7 +132,7 @@ a:hover {
     padding: 10px;
     border-radius: 6px;
     font-size: 0.9em;
-    margin-top: 10px;
+    margin-bottom: 20px;
 }
 
 .settings-status.success {

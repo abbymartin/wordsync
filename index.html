@@ -40,6 +40,9 @@
             <button class="btn-icon" id="githubSettingsBtn" style="display: none;">settings</button>
         </div>
 
+        <!-- GitHub status/errors (outside the panel so it is visible when the panel is closed) -->
+        <div class="settings-status" id="settingsStatus" role="status" style="display: none;"></div>
+
         <!-- GitHub settings panel -->
         <div class="settings-panel" id="settingsPanel" style="display: none;">
             <div class="settings-info" id="loginInfo">
@@ -69,7 +72,6 @@
             <div class="settings-row">
                 <button class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
             </div>
-            <div class="settings-status" id="settingsStatus"></div>
         </div>
 
         <!-- Stats -->

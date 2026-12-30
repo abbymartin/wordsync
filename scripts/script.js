@@ -85,6 +85,7 @@ function toggleMode() {
 
     if (isGitHubMode) {
         elements.githubSettingsBtn.style.display = 'inline-block';
+        elements.settingsPanel.style.display = 'block';
         elements.loadBtn.classList.remove('btn-local');
         elements.loadBtn.classList.add('btn-github');
         elements.saveBtn.classList.remove('btn-local');
@@ -92,6 +93,7 @@ function toggleMode() {
     } else {
         elements.githubSettingsBtn.style.display = 'none';
         elements.settingsPanel.style.display = 'none';
+        elements.settingsStatus.style.display = 'none';
         elements.loadBtn.classList.remove('btn-github');
         elements.loadBtn.classList.add('btn-local');
         elements.saveBtn.classList.remove('btn-github');
@@ -522,6 +524,8 @@ function updateAuthUI(isAuthenticated) {
 async function loadFromGitHub() {
     const isAuthenticated = await checkAuth();
     if (!isAuthenticated) {
+        updateAuthUI(false);
+        elements.settingsPanel.style.display = 'block';
         showStatus('Please login with GitHub first', true);
         return;
     }
@@ -532,6 +536,7 @@ async function loadFromGitHub() {
     const branch = getStoredBranch();
 
     if (!repoOwner || !repoName) {
+        elements.settingsPanel.style.display = 'block';
         showStatus('Please save your GitHub settings first', true);
         return;
     }
@@ -564,6 +569,8 @@ async function loadFromGitHub() {
 async function pushToGitHub() {
     const isAuthenticated = await checkAuth();
     if (!isAuthenticated) {
+        updateAuthUI(false);
+        elements.settingsPanel.style.display = 'block';
         showStatus('Please login with GitHub first', true);
         return;
     }
@@ -574,6 +581,7 @@ async function pushToGitHub() {
     const branch = getStoredBranch();
 
     if (!repoOwner || !repoName) {
+        elements.settingsPanel.style.display = 'block';
         showStatus('Please save your GitHub settings first', true);
         return;
     }
