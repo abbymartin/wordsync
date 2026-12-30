@@ -185,7 +185,7 @@ fileInput.addEventListener('change', async (e) => {
     if (!file) return;
 
     try {
-        const content = await file.text();
+        const content = decodeText(new Uint8Array(await file.arrayBuffer()));
 
         const words = content.trim().split('\n').map(line => {
             const [word, score] = line.split(';');

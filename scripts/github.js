@@ -1,6 +1,31 @@
 const DEFAULT_BRANCH = 'main';
 const TOKEN_ENDPOINT = '/api/github/get-token';
 
+// Decode wordlist bytes as UTF-8. Lines that aren't valid UTF-8 are read as
+// Windows-1252, since older saves from this app could write accents that way.
+function decodeText(bytes) {
+    const utf8 = new TextDecoder('utf-8', { fatal: true });
+    try {
+        return utf8.decode(bytes);
+    } catch (error) {
+        const fallback = new TextDecoder('windows-1252');
+        const lines = [];
+        let start = 0;
+        while (start <= bytes.length) {
+            const newline = bytes.indexOf(10, start);
+            const end = newline === -1 ? bytes.length : newline;
+            const line = bytes.subarray(start, end);
+            try {
+                lines.push(utf8.decode(line));
+            } catch (lineError) {
+                lines.push(fallback.decode(line));
+            }
+            start = end + 1;
+        }
+        return lines.join('\n');
+    }
+}
+
 class GitHubAPI {
     constructor(repoOwner, repoName, branch = DEFAULT_BRANCH) {
         this.repoOwner = repoOwner;
@@ -97,7 +122,8 @@ class GitHubAPI {
                 `/repos/${this.repoOwner}/${this.repoName}/git/blobs/${fileEntry.sha}`
             );
 
-            const content = atob(blobData.content);
+            const bytes = Uint8Array.from(atob(blobData.content), char => char.charCodeAt(0));
+            const content = decodeText(bytes);
 
             return {
                 content,
@@ -126,8 +152,8 @@ class GitHubAPI {
                 {
                     method: 'POST',
                     body: JSON.stringify({
-                        content: btoa(content),
-                        encoding: 'base64'
+                        content,
+                        encoding: 'utf-8'
                     })
                 }
             );
