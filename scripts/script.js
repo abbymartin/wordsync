@@ -2,8 +2,10 @@ let wordlist = [];
 let filteredWordlist = [];
 let currentFileName = 'wordlist.dict';
 let hasChanges = false;
-let sortDirection = { word: 1, score: 1 };
-let currentSort = "word";
+let changeCount = 0;
+let sortDirection = { word: 1, score: -1 };
+let currentSort = "word";  // "word", "score", or "random"
+let sortBeforeRandom = "word";
 let currentPage = 1;
 let itemsPerPage = 100;
 let isSearchActive = false;
@@ -11,6 +13,8 @@ let searchDebounceTimer = null;
 let isGitHubMode = false;
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+const wordCollator = new Intl.Collator();
 
 const AUTH_CHECK_FAILED_MESSAGE = "Couldn't check your GitHub login. Check your connection and try again.";
 
@@ -66,6 +70,7 @@ const elements = {
     loggedInInfo: document.getElementById('loggedInInfo'),
     saveSettingsBtn: document.getElementById('saveSettingsBtn'),
     filterToggleBtn: document.getElementById('filterToggleBtn'),
+    shuffleBtn: document.getElementById('shuffleBtn'),
     addToggleBtn: document.getElementById('addToggleBtn'),
     duplicateModal: document.getElementById('duplicateModal'),
     duplicateMessage: document.getElementById('duplicateMessage'),
@@ -161,19 +166,17 @@ function serializeWordlist(words) {
         .join('\n');
 }
 
-function initializeWordlist(words, fileName, source) {
+function initializeWordlist(words, fileName, source, listId) {
     wordlist = words;
-    filteredWordlist = [...wordlist];
+    if (currentSort === 'random') shuffleWords();
+    loadSeenWords(listId);
     hasChanges = false;
     elements.saveBtn.disabled = true;  // Explicitly disable on fresh load
     currentFileName = fileName;
-    currentPage = 1;
-    isSearchActive = false;
     elements.fileName.textContent = `${fileName} ${source}`;
     enableControls();
-    renderTable();
+    applyFilter(true);
     updateStats();
-    updatePagination();
 }
 
 function loadFile() {
@@ -206,7 +209,7 @@ fileInput.addEventListener('change', async (e) => {
 
         const words = parseWordlist(content);
 
-        initializeWordlist(words, file.name, '(local file)');
+        initializeWordlist(words, file.name, '(local file)', `local:${file.name}`);
     } catch (error) {
         showNotification('Error loading file: ' + error.message);
     }
@@ -231,6 +234,7 @@ function saveFile() {
         hasChanges = false;
         elements.saveBtn.disabled = true;
         showNotification('File downloaded! Replace your original wordlist file with the downloaded file.');
+        saveSeenWords();
     }
 }
 
@@ -238,6 +242,8 @@ function enableControls() {
     elements.searchBox.disabled = false;
     elements.filterToggleBtn.disabled = false;
     elements.addToggleBtn.disabled = false;
+    elements.shuffleBtn.disabled = false;
+    cardEls.toggleBtn.disabled = false;
 }
 
 function clearFilters() {
@@ -342,6 +348,7 @@ function showInput(title, message, defaultValue, emptyMessage, onSubmit, onCance
 
 function markChanged() {
     hasChanges = true;
+    changeCount++;
     // Only enable save button if a wordlist is loaded
     elements.saveBtn.disabled = wordlist.length === 0;
 }
@@ -369,7 +376,7 @@ function addWord() {
         return;
     }
 
-    wordlist.push({ word, score });
+    wordlist.push({ word, score, random: Math.random() });
     wordlist.sort((a, b) => a.word.localeCompare(b.word));
 
     elements.newWord.value = '';
@@ -389,6 +396,7 @@ function deleteWord(word) {
             const index = wordlist.findIndex(item => item.word === word);
             if (index !== -1) {
                 wordlist.splice(index, 1);
+                resetDeck();
                 markChanged();
                 applyFilter(false);
                 updateStats();
@@ -424,8 +432,14 @@ function applyFilter(resetPage) {
         return matchesSearch && matchesLength && matchesScore;
     });
 
+    orderFilteredWords();
+
     if (resetPage) {
         currentPage = 1;
+        resetDeck();
+    } else {
+        const totalPages = Math.ceil(filteredWordlist.length / itemsPerPage);
+        currentPage = Math.max(1, Math.min(currentPage, totalPages));
     }
 
     renderTable();
@@ -440,21 +454,47 @@ function debouncedSearch() {
 }
 
 function sortTable(column, change) {
-    if (change) {
+    if (change && column === currentSort) {
         sortDirection[column] *= -1;
     }
     currentSort = column;
+    elements.shuffleBtn.setAttribute('aria-pressed', column === 'random');
 
-    filteredWordlist.sort((a, b) => {
-        if (column === 'word') {
-            return a.word.localeCompare(b.word) * sortDirection[column];
-        } else {
-            return (a.score - b.score) * sortDirection[column];
-        }
-    });
+    orderFilteredWords();
+    if (change) resetDeck();
 
     renderTable();
     updatePagination();
+}
+
+function orderFilteredWords() {
+    const direction = sortDirection[currentSort];
+    if (currentSort === 'word') {
+        filteredWordlist.sort((a, b) => wordCollator.compare(a.word, b.word) * direction);
+    } else if (currentSort === 'score') {
+        filteredWordlist.sort((a, b) => (a.score - b.score) * direction);
+    } else {
+        filteredWordlist.sort((a, b) => a.random - b.random);
+    }
+}
+
+// Each word keeps its random position until the next shuffle, so filtering
+// or editing doesn't change the order
+function shuffleWords() {
+    wordlist.forEach(item => { item.random = Math.random(); });
+}
+
+function toggleRandom() {
+    if (currentSort === 'random') {
+        currentSort = sortBeforeRandom;
+        elements.shuffleBtn.setAttribute('aria-pressed', false);
+    } else {
+        sortBeforeRandom = currentSort;
+        currentSort = 'random';
+        elements.shuffleBtn.setAttribute('aria-pressed', true);
+        shuffleWords();
+    }
+    applyFilter(true);
 }
 
 function renderTable() {
@@ -600,7 +640,7 @@ async function loadFromGitHub() {
 
         const words = parseWordlist(result.content);
 
-        initializeWordlist(words, filePath, '(from GitHub)');
+        initializeWordlist(words, filePath, '(from GitHub)', `github:${repoOwner}/${repoName}/${branch}:${filePath}`);
         showStatus(`Loaded ${words.length} words from GitHub`);
     } catch (error) {
         showStatus(error.message, true);
@@ -635,11 +675,13 @@ async function pushToGitHub() {
 
             try {
                 const content = serializeWordlist(wordlist);
+                const savedChangeCount = changeCount;
 
                 const api = new GitHubAPI(repoOwner, repoName, branch);
                 await api.saveToGitHub(filePath, content, commitMessage);
 
-                hasChanges = false;
+                hasChanges = changeCount !== savedChangeCount;  // Keep edits made while pushing
+                saveSeenWords();
                 showStatus('Successfully pushed to GitHub!');
             } catch (error) {
                 showStatus(error.message, true);
@@ -704,7 +746,7 @@ async function initializeGitHub() {
 }
 
 function updatePagination() {
-    elements.pagination.style.display = 'flex';
+    elements.pagination.style.display = isCardView ? 'none' : 'flex';
 
     const totalPages = Math.ceil(filteredWordlist.length / itemsPerPage);
     const startIndex = (currentPage - 1) * itemsPerPage + 1;
@@ -757,6 +799,7 @@ elements.clearFiltersBtn.addEventListener('click', clearFilters);
 elements.modeToggle.addEventListener('change', toggleMode);
 elements.githubSettingsBtn.addEventListener('click', toggleSettings);
 elements.filterToggleBtn.addEventListener('click', toggleFilterPanel);
+elements.shuffleBtn.addEventListener('click', toggleRandom);
 elements.addToggleBtn.addEventListener('click', toggleAddWordPanel);
 
 elements.saveSettingsBtn.addEventListener('click', saveSettings);

@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin:ital,wght@0,400..700;1,400..700&family=Merriweather+Sans:ital,wght@0,300..800;1,300..800&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,filter_alt,settings" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,filter_alt,settings,shuffle,style,table_rows" />
 
     <meta property="og:title" content="WordSync" />
     <meta property="og:description" content="Update and rescore crossword wordlists online." />
@@ -84,6 +84,8 @@
         <div class="search-controls">
             <input type="text" class="search-box" id="searchBox" placeholder="Search..." disabled>
             <button class="btn-icon" id="filterToggleBtn" disabled>filter_alt</button>
+            <button class="btn-icon" id="shuffleBtn" title="Random order" aria-label="Random order" aria-pressed="false" disabled>shuffle</button>
+            <button class="btn-icon" id="cardToggleBtn" title="Card view" aria-label="Card view" disabled>style</button>
             <button class="btn-icon" id="addToggleBtn" disabled>add</button>
         </div>
 
@@ -154,6 +156,47 @@
             </div>
         </div>
 
+        <!-- Card view -->
+        <div class="card-view" id="cardView" style="display: none;">
+            <div class="card-toolbar">
+                <span id="cardProgress"></span>
+                <label class="card-toggle"><input type="checkbox" id="hideSeenToggle"> Hide seen words</label>
+            </div>
+            <div class="card" id="card">
+                <div class="card-word" id="cardWord"></div>
+                <div class="card-length" id="cardLength"></div>
+                <div class="card-note" id="cardNote"></div>
+                <div class="card-score-row" id="cardScoreRow">
+                    <label for="cardScore">Score</label>
+                    <input type="number" id="cardScore" class="card-score" min="0" max="100" inputmode="numeric" enterkeyhint="next">
+                </div>
+            </div>
+            <div class="card-presets" id="cardPresets">
+                <button class="btn preset-1"></button>
+                <button class="btn preset-2"></button>
+                <button class="btn preset-3"></button>
+                <button class="btn preset-4"></button>
+            </div>
+            <div class="card-nav">
+                <button class="btn btn-primary" id="cardBackBtn">Back</button>
+                <button class="btn btn-primary" id="cardNextBtn">Keep / Next</button>
+            </div>
+            <div class="card-options">
+                <button class="btn-link" id="editPresetsBtn">Edit buttons</button>
+                <button class="btn-link" id="resetSeenBtn">Reset seen words</button>
+                <span class="card-keys">Scores: 1-4, Next: Space or Enter, Back: Z</span>
+            </div>
+            <div class="preset-editor" id="presetEditor" style="display: none;">
+                <input type="number" class="preset-input" min="0" max="100" inputmode="numeric" aria-label="Button 1 score">
+                <input type="number" class="preset-input" min="0" max="100" inputmode="numeric" aria-label="Button 2 score">
+                <input type="number" class="preset-input" min="0" max="100" inputmode="numeric" aria-label="Button 3 score">
+                <input type="number" class="preset-input" min="0" max="100" inputmode="numeric" aria-label="Button 4 score">
+                <button class="btn btn-primary" id="savePresetsBtn">Save</button>
+                <button class="btn btn-primary" id="defaultPresetsBtn">Use defaults</button>
+                <p class="preset-error" id="presetError" role="alert"></p>
+            </div>
+        </div>
+
         <div class="table-container" id="tableContainer">
             <table id="wordTable">
                 <thead>
@@ -204,5 +247,6 @@
     
     <script src="scripts/github.js"></script>
     <script src="scripts/script.js"></script>
+    <script src="scripts/cards.js"></script>
 </body>
 </html>
