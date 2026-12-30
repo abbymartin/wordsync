@@ -78,15 +78,19 @@ class GitHubAPI {
             const commitData = await this.request(
                 `/repos/${this.repoOwner}/${this.repoName}/git/commits/${commitSha}`
             );
-            const treeSha = commitData.tree.sha;
 
-            const treeData = await this.request(
-                `/repos/${this.repoOwner}/${this.repoName}/git/trees/${treeSha}`
-            );
-
-            const fileEntry = treeData.tree.find(entry => entry.path === filePath);
-            if (!fileEntry) {
-                throw new Error(`File "${filePath}" not found in repository`);
+            // Each tree only lists one folder, so step down through the path to the file
+            const pathParts = filePath.split('/');
+            let fileEntry = { type: 'tree', sha: commitData.tree.sha };
+            for (const [i, part] of pathParts.entries()) {
+                const treeData = await this.request(
+                    `/repos/${this.repoOwner}/${this.repoName}/git/trees/${fileEntry.sha}`
+                );
+                const expectedType = i === pathParts.length - 1 ? 'blob' : 'tree';
+                fileEntry = treeData.tree.find(entry => entry.path === part && entry.type === expectedType);
+                if (!fileEntry) {
+                    throw new Error(`File "${filePath}" not found in repository`);
+                }
             }
 
             const blobData = await this.request(
@@ -210,7 +214,9 @@ async function logout() {
 }
 
 function getStoredFilePath() {
-    return localStorage.getItem('github_file_path') || 'wordlist.dict';
+    // GitHub paths don't start with a slash
+    const filePath = (localStorage.getItem('github_file_path') || '').replace(/^\/+/, '');
+    return filePath || 'wordlist.dict';
 }
 
 function setStoredFilePath(filePath) {
