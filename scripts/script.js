@@ -12,6 +12,15 @@ let isGitHubMode = false;
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+const AUTH_CHECK_FAILED_MESSAGE = "Couldn't check your GitHub login. Check your connection and try again.";
+
+// Error codes sent back by /api/auth/callback
+const LOGIN_ERRORS = {
+    invalid_state: 'GitHub login expired or was interrupted. Please try again.',
+    oauth_failed: 'GitHub login failed. Please try again.',
+    invalid_callback: 'GitHub login was cancelled or did not complete. Please try again.'
+};
+
 const fileInput = document.createElement('input');
 fileInput.type = 'file';
 fileInput.accept = '.dict, .txt';
@@ -508,6 +517,8 @@ async function handleLogout() {
     if (success) {
         updateAuthUI(false);
         showStatus('Logged out successfully');
+    } else {
+        showStatus('Failed to log out. Please try again.', true);
     }
 }
 
@@ -521,14 +532,26 @@ function updateAuthUI(isAuthenticated) {
     }
 }
 
-async function loadFromGitHub() {
-    const isAuthenticated = await checkAuth();
-    if (!isAuthenticated) {
+// Check login before a GitHub action, showing what went wrong if it can't go ahead
+async function requireAuth() {
+    const authStatus = await checkAuth();
+    if (authStatus === 'ok') {
+        updateAuthUI(true);
+        return true;
+    }
+
+    if (authStatus === 'logged-out') {
         updateAuthUI(false);
         elements.settingsPanel.style.display = 'block';
         showStatus('Please login with GitHub first', true);
-        return;
+    } else {
+        showStatus(AUTH_CHECK_FAILED_MESSAGE, true);
     }
+    return false;
+}
+
+async function loadFromGitHub() {
+    if (!await requireAuth()) return;
 
     const repoOwner = getStoredRepoOwner();
     const repoName = getStoredRepoName();
@@ -567,13 +590,7 @@ async function loadFromGitHub() {
 }
 
 async function pushToGitHub() {
-    const isAuthenticated = await checkAuth();
-    if (!isAuthenticated) {
-        updateAuthUI(false);
-        elements.settingsPanel.style.display = 'block';
-        showStatus('Please login with GitHub first', true);
-        return;
-    }
+    if (!await requireAuth()) return;
 
     const repoOwner = getStoredRepoOwner();
     const repoName = getStoredRepoName();
@@ -636,9 +653,34 @@ async function initializeGitHub() {
         elements.githubBranch.value = branch;
     }
 
+    // Coming back from a login attempt: return to GitHub mode and show the result
+    const params = new URLSearchParams(window.location.search);
+    const loginError = params.get('error');
+    const loginSucceeded = params.get('login') === 'success';
+
+    if (loginError || loginSucceeded) {
+        window.history.replaceState(null, '', window.location.pathname);
+        elements.modeToggle.checked = true;
+        toggleMode();
+    }
+
+    if (loginError) {
+        showStatus(Object.hasOwn(LOGIN_ERRORS, loginError) ? LOGIN_ERRORS[loginError] : LOGIN_ERRORS.oauth_failed, true);
+    }
+
     // Check if user is authenticated
-    const isAuthenticated = await checkAuth();
-    updateAuthUI(isAuthenticated);
+    const authStatus = await checkAuth();
+    updateAuthUI(authStatus === 'ok');
+
+    if (loginSucceeded) {
+        if (authStatus === 'ok') {
+            showStatus('Logged in with GitHub');
+        } else if (authStatus === 'logged-out') {
+            showStatus(LOGIN_ERRORS.oauth_failed, true);
+        } else {
+            showStatus(AUTH_CHECK_FAILED_MESSAGE, true);
+        }
+    }
 }
 
 function updatePagination() {

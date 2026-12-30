@@ -180,6 +180,7 @@ class GitHubAPI {
     }
 }
 
+// Returns 'ok', 'logged-out', or 'error' if the login couldn't be checked
 async function checkAuth() {
     try {
         const response = await fetch(TOKEN_ENDPOINT, {
@@ -189,19 +190,20 @@ async function checkAuth() {
                 'Content-Type': 'application/json',
             }
         });
-        return response.ok;
+        if (response.ok) return 'ok';
+        return response.status === 401 ? 'logged-out' : 'error';
     } catch (error) {
-        return false;
+        return 'error';
     }
 }
 
 async function logout() {
     try {
-        await fetch('/api/auth/logout', {
+        const response = await fetch('/api/auth/logout', {
             method: 'GET',
             credentials: 'include'
         });
-        return true;
+        return response.ok;
     } catch (error) {
         return false;
     }

@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   if (installation_id) {
     const jwt = createSessionJWT(installation_id);
     setCookie(res, 'auth_token', jwt, THIRTY_DAYS);
-    return res.redirect(302, FRONTEND_URL);
+    return res.redirect(302, `${FRONTEND_URL}?login=success`);
   }
 
   // OAuth callback (returning users)
@@ -59,7 +59,7 @@ export default async function handler(req, res) {
 
     const jwt = createSessionJWT(installationsData.installations[0].id);
     setCookie(res, 'auth_token', jwt, THIRTY_DAYS);
-    return res.redirect(302, FRONTEND_URL);
+    return res.redirect(302, `${FRONTEND_URL}?login=success`);
   }
 
   return res.redirect(302, `${FRONTEND_URL}?error=invalid_callback`);

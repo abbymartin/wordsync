@@ -23,6 +23,12 @@ export default async function handler(req, res) {
     res.status(200).json({ token, expiresIn: 3600 });
   } catch (error) {
     console.error('Failed to get installation token:', error);
+
+    // The app was uninstalled from GitHub, so the user needs to log in again
+    if (error.status === 404) {
+      return res.status(401).json({ error: 'GitHub App installation not found' });
+    }
+
     res.status(500).json({ error: 'Failed to get access token' });
   }
 }

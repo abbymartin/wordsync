@@ -73,7 +73,9 @@ export async function getInstallationAccessToken(installationId) {
   );
 
   if (!response.ok) {
-    throw new Error('Failed to get installation access token');
+    const error = new Error('Failed to get installation access token');
+    error.status = response.status;
+    throw error;
   }
 
   const data = await response.json();
