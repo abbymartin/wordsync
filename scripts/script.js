@@ -144,6 +144,23 @@ function toggleAddWordPanel() {
     }
 }
 
+// Lines are "word;score", optionally followed by ";note". The note is kept
+// exactly as written so saving doesn't lose it.
+function parseWordlist(content) {
+    return content.trim().split('\n').map(line => {
+        const [word, score, ...rest] = line.replace(/\r$/, '').split(';');
+        const item = { word: word.trim(), score: parseInt(score) || 0 };
+        if (rest.length > 0) item.note = rest.join(';');
+        return item;
+    }).filter(item => item.word);
+}
+
+function serializeWordlist(words) {
+    return words
+        .map(({ word, score, note }) => note === undefined ? `${word};${score}` : `${word};${score};${note}`)
+        .join('\n');
+}
+
 function initializeWordlist(words, fileName, source) {
     wordlist = words;
     filteredWordlist = [...wordlist];
@@ -187,13 +204,7 @@ fileInput.addEventListener('change', async (e) => {
     try {
         const content = decodeText(new Uint8Array(await file.arrayBuffer()));
 
-        const words = content.trim().split('\n').map(line => {
-            const [word, score] = line.split(';');
-            return {
-                word: word.trim(),
-                score: parseInt(score) || 0
-            };
-        }).filter(item => item.word);
+        const words = parseWordlist(content);
 
         initializeWordlist(words, file.name, '(local file)');
     } catch (error) {
@@ -205,9 +216,7 @@ function saveFile() {
     if (isGitHubMode) {
         pushToGitHub();
     } else {
-        const content = wordlist
-            .map(item => `${item.word};${item.score}`)
-            .join('\n');
+        const content = serializeWordlist(wordlist);
 
         const blob = new Blob([content], { type: 'text/plain' });
         const url = URL.createObjectURL(blob);
@@ -589,13 +598,7 @@ async function loadFromGitHub() {
         const api = new GitHubAPI(repoOwner, repoName, branch);
         const result = await api.loadFromGitHub(filePath);
 
-        const words = result.content.trim().split('\n').map(line => {
-            const [word, score] = line.split(';');
-            return {
-                word: word.trim(),
-                score: parseInt(score) || 0
-            };
-        }).filter(item => item.word);
+        const words = parseWordlist(result.content);
 
         initializeWordlist(words, filePath, '(from GitHub)');
         showStatus(`Loaded ${words.length} words from GitHub`);
@@ -631,9 +634,7 @@ async function pushToGitHub() {
             elements.saveBtn.disabled = true;
 
             try {
-                const content = wordlist
-                    .map(item => `${item.word};${item.score}`)
-                    .join('\n');
+                const content = serializeWordlist(wordlist);
 
                 const api = new GitHubAPI(repoOwner, repoName, branch);
                 await api.saveToGitHub(filePath, content, commitMessage);
