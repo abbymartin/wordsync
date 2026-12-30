@@ -83,6 +83,7 @@ const elements = {
     inputTitle: document.getElementById('inputTitle'),
     inputMessage: document.getElementById('inputMessage'),
     inputField: document.getElementById('inputField'),
+    inputError: document.getElementById('inputError'),
     inputOkBtn: document.getElementById('inputOkBtn'),
     inputCancelBtn: document.getElementById('inputCancelBtn'),
     filterPanel: document.getElementById('filterPanel'),
@@ -159,9 +160,22 @@ function initializeWordlist(words, fileName, source) {
 }
 
 function loadFile() {
+    if (hasChanges) {
+        showConfirm(
+            'Unsaved Changes',
+            'Loading a wordlist will discard your unsaved changes. Continue?',
+            startLoad
+        );
+    } else {
+        startLoad();
+    }
+}
+
+function startLoad() {
     if (isGitHubMode) {
         loadFromGitHub();
     } else {
+        fileInput.value = '';  // Allow picking the same file again
         fileInput.click();
     }
 }
@@ -282,10 +296,11 @@ function showConfirm(title, message, onConfirm, onCancel) {
     };
 }
 
-function showInput(title, message, defaultValue, onSubmit, onCancel) {
+function showInput(title, message, defaultValue, emptyMessage, onSubmit, onCancel) {
     elements.inputTitle.textContent = title;
     elements.inputMessage.textContent = message;
     elements.inputField.value = defaultValue || '';
+    elements.inputError.textContent = '';
     elements.inputModal.style.display = 'flex';
 
     // Focus the input field
@@ -293,10 +308,13 @@ function showInput(title, message, defaultValue, onSubmit, onCancel) {
 
     const handleSubmit = () => {
         const value = elements.inputField.value.trim();
-        elements.inputModal.style.display = 'none';
-        if (value && onSubmit) {
-            onSubmit(value);
+        if (!value) {
+            elements.inputError.textContent = emptyMessage;
+            elements.inputField.focus();
+            return;
         }
+        elements.inputModal.style.display = 'none';
+        if (onSubmit) onSubmit(value);
     };
 
     elements.inputOkBtn.onclick = handleSubmit;
@@ -607,6 +625,7 @@ async function pushToGitHub() {
         'Commit Message',
         'Enter a commit message for this update:',
         'Update wordlist',
+        'Please enter a commit message',
         async (commitMessage) => {
             elements.saveBtn.classList.add('loading');
             elements.saveBtn.disabled = true;

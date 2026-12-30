@@ -581,6 +581,15 @@ td {
     box-sizing: border-box;
 }
 
+.modal-content .modal-error {
+    color: var(--danger-color);
+    font-size: 0.9em;
+}
+
+.modal-content .modal-error:empty {
+    display: none;
+}
+
 .modal-input:focus {
     outline: none;
     border-color: var(--accent-color);
